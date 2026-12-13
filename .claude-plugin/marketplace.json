@@ -1,0 +1,13 @@
+{
+  "name": "praxiscope",
+  "owner": {
+    "name": "Praxiscope"
+  },
+  "plugins": [
+    {
+      "name": "praxiscope",
+      "source": "./plugin",
+      "description": "Praxiscope for coaches: upload de-identified sessions, read reports and the Ledger."
+    }
+  ]
+}

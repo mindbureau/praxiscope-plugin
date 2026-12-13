@@ -1,0 +1,6 @@
+{
+  "name": "praxiscope",
+  "version": "1.0.0",
+  "description": "Praxiscope for coaches: upload de-identified sessions, read reports and the Ledger.",
+  "skills": "./skills/"
+}

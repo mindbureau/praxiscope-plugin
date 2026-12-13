@@ -1,0 +1,13 @@
+{
+  "name": "praxiscope",
+  "plugins": [
+    {
+      "name": "praxiscope",
+      "source": {
+        "source": "local",
+        "path": "./plugin"
+      },
+      "description": "Praxiscope for coaches: upload de-identified sessions, read reports and the Ledger."
+    }
+  ]
+}
