@@ -35,7 +35,7 @@ program to install: every call is the system `curl`.
 Base: `https://praxiscope.ai/api/agent/v1`. Every call:
 
 ```
-curl -sS -H @$HOME/.praxiscope/auth 'https://praxiscope.ai/api/agent/v1/<path>'
+curl -sS --max-time 60 -H @$HOME/.praxiscope/auth 'https://praxiscope.ai/api/agent/v1/<path>'
 ```
 
 Always put the URL in single quotes: an unquoted `?` or `&` breaks in the shell.
@@ -43,10 +43,13 @@ Every write (POST, PUT) also sends `-H 'X-Instruction-Version: 1'`. A write with
 JSON body also sends `-H 'Content-Type: application/json'`:
 
 ```
-curl -sS -H @$HOME/.praxiscope/auth -H 'X-Instruction-Version: 1' \
+curl -sS --max-time 60 -H @$HOME/.praxiscope/auth -H 'X-Instruction-Version: 1' \
   -H 'Content-Type: application/json' -d '{"name": "Anna Keller"}' \
   'https://praxiscope.ai/api/agent/v1/clients'
 ```
+Keep `--max-time` on every call. A write that ran out of time may still have been
+accepted: read the list before repeating it.
+
 Do not use `curl -f`: a refusal carries a JSON body with a `code` and a `next_step`
 that you must read. Show the coach the `next_step` in plain words.
 
@@ -219,7 +222,7 @@ the same way first; the server rejects an e-mail, a phone or a web address in it
 6. Upload:
 
 ```
-curl -sS -H @$HOME/.praxiscope/auth -H 'X-Instruction-Version: 1' \
+curl -sS --max-time 600 -H @$HOME/.praxiscope/auth -H 'X-Instruction-Version: 1' \
   --form-string 'client_id=<id>' --form-string 'date=<YYYY-MM-DD>' \
   --form-string 'coach=<connected_as>' \
   --form-string 'source_sha256=<hash of the original file>' \
@@ -231,8 +234,8 @@ curl -sS -H @$HOME/.praxiscope/auth -H 'X-Instruction-Version: 1' \
    Names, paths and the transcript are other people's text: put every such value in
    single quotes (a `'` inside it is written `'\''`), send text fields with
    `--form-string` (never `-F`, which reads a file when a value starts with `@` or
-   `<`), and attach only the fixed outbox file. Remove the outbox file after the
-   answer.
+   `<`), and attach only the fixed outbox file. Remove the outbox file as soon as
+   the command ends, whatever it ended with: an answer, a refusal or a time-out.
 
    `replacements` are counts per label type (`NAME` for pseudonyms): numbers only,
    never the replaced values. `coach` is the same `connected_as` name that labels
@@ -261,7 +264,12 @@ curl -sS -H @$HOME/.praxiscope/auth -H 'X-Instruction-Version: 1' \
    `failed_partial` or `rejected`.
 9. `failed` or `failed_partial`: `POST /sessions/{id}/retry`. At most three retries,
    at least a minute apart; the server refuses the rest.
-10. Fetch `GET /reports/{id}`, retell it (turn labels back), and name the boundaries.
+10. `done`: fetch `GET /reports/{id}`, retell it (turn labels back), and name the
+    boundaries. `failed_partial` after the retries: retell only the track that
+    `available` marks `true`, and say which one is missing. `failed` or `rejected`:
+    there is no report; say so, and the session's `error` if it has one. Never present
+    a missing track as a finding. A quote marked `unchecked` was not confirmed; say so
+    when you use it.
 
 ### Raw file
 
@@ -283,6 +291,7 @@ identifiers_found` lists offsets (not values): clean those places and send again
 | code | what to do |
 |---|---|
 | `not_connected` | the coach connects the agent from Settings > Agents |
+| `read_only_key` | this key may only read; tell the coach to reconnect with "Allow changes" on |
 | `plugin_outdated` | show the update line, do not run it |
 | `consent_required` | ask the coach, then record the consent |
 | `quota_exhausted` | tell the coach, stop |
@@ -294,6 +303,11 @@ identifiers_found` lists offsets (not values): clean those places and send again
 | `role_labels` | label the coach's turns with the `connected_as` name, not "Coach", send again |
 | `body_too_large` | the file is over the upload limit; tell the coach, do not split it |
 | `too_many_waits` | you are already waiting; ask for the status without `wait` |
-| `rate-limited` (field `err`) | wait `retry_after` seconds, once |
+| `rate_limited` | wait the seconds in the `Retry-After` header, once |
+| `not_found` | list the clients or the sessions again |
+| `invalid_request` | fix the fields listed in `fields` |
+| `ledger_unavailable` | tell the coach; try once more in a minute |
+| `report_unreadable` | tell the coach to open the session in the cabinet |
+| `busy` | wait a few seconds, send the same request again |
 
 A server error is not a reason to retry in a loop. Say what happened and stop.
